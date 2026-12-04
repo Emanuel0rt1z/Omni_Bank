@@ -1,10 +1,17 @@
-SELECT amount, tx_type FROM core.transactions
-WHERE tx_type = 'WITHDRAWAL' AND is_active = 'True'
-ORDER BY tx_timestamp, amount;
-CREATE INDEX idx_omny_bank_retiros
-ON core.accounts (tx_type, tx_timestamp) WHERE
-is_active = 'TRUE';
+CREATE INDEX IF NOT EXISTS idx_tx_withdrawal_50
+ON core.transactions(account_id,tx_timestamp DESC)
+WHERE tx_type='WITHDRAWAL' AND amount>=50;
+CREATE INDEX IF NOT EXISTS idx_accounts_active_customer
+ON core.accounts(customer_id) WHERE is_active;
+SELECT transaction_id,amount FROM core.transactions
+WHERE tx_type='WITHDRAWAL' AND amount>=50
+  AND account_id='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+SELECT account_number FROM core.accounts
+WHERE customer_id='11111111-1111-1111-1111-111111111111' AND is_active;
 EXPLAIN (ANALYZE, BUFFERS)
-SELECT amount, tx_type FROM core.accounts
-WHERE tx_type = 'WITHDRAWAL' AND is_active = 'TRUE'
-ORDER BY tx_timestamp, amount;
+SELECT transaction_id,amount FROM core.transactions
+WHERE tx_type='WITHDRAWAL' AND amount>=50
+  AND account_id='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa';
+EXPLAIN (ANALYZE, BUFFERS)
+SELECT account_number FROM core.accounts
+WHERE customer_id='11111111-1111-1111-1111-111111111111' AND is_active;
