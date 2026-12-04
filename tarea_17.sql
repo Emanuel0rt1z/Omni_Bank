@@ -1,29 +1,23 @@
-SELECT a.account_number, t.transaction_id, t.tx_timestamp,
-t.amount,
-SUM(t.amount) OVER (PARTITION BY t.account_id
-ORDER BY t.tx_timestamp ASC, t.transaction_id ASC
-ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT
-ROW) AS acumulado_rows,
-SUM(t.amount) OVER (PARTITION BY t.account_id
-ORDER BY t.tx_timestamp ASC
-RANGE BETWEEN UNBOUNDED PRECEDING AND
-CURRENT ROW) AS acumulado_range
-FROM core.transactions t
-JOIN core.accounts a ON t.account_id = a.account_id
-ORDER BY a.account_number, t.tx_timestamp, t.transaction_id;
+-- Entrega principal: extensión del reporte de ventanas sobre OmniBank.
+SELECT account_id, transaction_id, tx_timestamp, amount,
+       SUM(amount) OVER (
+         PARTITION BY account_id ORDER BY tx_timestamp, transaction_id
+         ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+       ) AS rows_total,
+       SUM(amount) OVER (
+         PARTITION BY account_id ORDER BY tx_timestamp
+         RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW
+       ) AS range_total
+FROM core.transactions
+ORDER BY account_id, tx_timestamp, transaction_id;
 
-WITH muestra_diag (id, tx_timestamp, amount) AS (
-VALUES
-(1, '2026-10-01 10:00:00'::timestamp, 10),
-(2, '2026-10-01 10:00:00'::timestamp, 20),
-(3, '2026-10-01 10:00:00'::timestamp, 30)
+-- Control diagnóstico aislado: dos filas comparten marca temporal.
+WITH sample(id, at_time, amount) AS (
+ VALUES (1, TIMESTAMPTZ '2026-09-01 10:00+00',10::numeric),
+        (2, TIMESTAMPTZ '2026-09-01 10:00+00',20::numeric),
+        (3, TIMESTAMPTZ '2026-09-02 10:00+00',30::numeric)
 )
-SELECT tx_timestamp, amount,
-SUM(amount) OVER (ORDER BY tx_timestamp ASC,
-id ASC ROWS BETWEEN UNBOUNDED PRECEDING
-AND CURRENT ROW) AS acumulado_rows,
-SUM(amount) OVER (ORDER BY tx_timestamp ASC
-RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT
-ROW) AS acumulado_range,
-FROM muestra_diag
-ORDER BY tx_timestamp, id;
+SELECT id, amount,
+ SUM(amount) OVER (ORDER BY at_time,id ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS rows_total,
+ SUM(amount) OVER (ORDER BY at_time RANGE BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW) AS range_total
+FROM sample ORDER BY id;
