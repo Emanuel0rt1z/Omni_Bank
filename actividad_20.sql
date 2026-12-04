@@ -1,26 +1,22 @@
-WITH RECURSIVE Catalogo AS (
-SELECT unit_id, unit_name, parent_unit_id, 0 AS Profundidad,
-unit_name::text AS ruta
-FROM core.review_units WHERE parent_unit_id IS NULL
-UNION ALL
-SELECT u.unit_id, u.unit_name, u.parent_unit_id, ch.Profundidad
-+ 1, (ch.ruta || '->' || u.unit_name)::text
-FROM core.review_units u JOIN Catalogo ch ON
-u.parent_unit_id = ch.unit_id
+-- Catálogo real: ningún nodo debería quedar marcado como ciclo.
+WITH RECURSIVE walk AS (
+ SELECT unit_id,parent_unit_id,unit_name,0 AS depth
+ FROM core.review_units WHERE unit_id=1
+ UNION ALL
+ SELECT u.unit_id,u.parent_unit_id,u.unit_name,w.depth+1
+ FROM core.review_units u JOIN walk w ON u.parent_unit_id=w.unit_id
 )
-CYCLE unit_id SET is_cycle USING Camino
-SELECT unit_id AS Id, unit_name AS nombre,
-parent_unit_id AS padre, Profundidad, is_cycle, Camino
-FROM Catalogo ORDER BY Profundidad, Id;
+CYCLE unit_id SET is_cycle USING path
+SELECT unit_id,unit_name,depth,is_cycle,path FROM walk ORDER BY depth,unit_id;
 
-WITH RECURSIVE simple (origin, destination) AS (
-VALUES (1,2), (2,3), (3,1), (1,4) ),
-Prueba_ruta (node, ruta) AS (
-SELECT 1 AS node, 0 AS ruta
-UNION ALL
-SELECT e.destination, rt.ruta + 1
-FROM simple e JOIN prueba_ruta rt ON e.origin = rt.node
+-- Control positivo aislado; las aristas no se insertan en core.
+WITH RECURSIVE edges(parent_id,child_id) AS (
+ VALUES (1,2),(2,3),(3,1),(1,4)
+), walk(id,depth) AS (
+ SELECT 1,0
+ UNION ALL
+ SELECT e.child_id,w.depth+1
+ FROM edges e JOIN walk w ON e.parent_id=w.id
 )
-CYCLE node SET is_cycle USING Camino
-SELECT node, ruta, is_cycle, Camino
-FROM Prueba_ruta ORDER BY ruta, node;
+CYCLE id SET is_cycle USING path
+SELECT id,depth,is_cycle,path FROM walk ORDER BY depth,id;
