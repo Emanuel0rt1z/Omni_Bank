@@ -1,12 +1,17 @@
-WITH RECURSIVE linaje AS (
-SELECT unit_id, parent_unit_id, unit_name, 0 AS Profundidad,
-ARRAY [parent_unit_id] AS Padre
-FROM core.review_units WHERE unit_id = 1
-UNION ALL
-SELECT u.unit_id, u.parent_unit_id, u.unit_name, a.Profundidad + 1,
-a.unidades_descendientes || u.unit_id
-FROM core.review u JOIN linaje a ON u.parent_unit_id
-= a.unit_id
+CREATE TABLE IF NOT EXISTS core.review_units (
+ unit_id integer PRIMARY KEY,
+ parent_unit_id integer REFERENCES core.review_units(unit_id),
+ unit_name text NOT NULL
+);
+INSERT INTO core.review_units(unit_id,parent_unit_id,unit_name) VALUES
+ (1,NULL,'Central'),(2,1,'Revisión norte'),(3,1,'Revisión sur'),(4,2,'Equipo de cuentas')
+ON CONFLICT (unit_id) DO NOTHING;
+WITH RECURSIVE tree AS (
+ SELECT unit_id,parent_unit_id,unit_name,0 AS depth,ARRAY[unit_id] AS path
+ FROM core.review_units WHERE parent_unit_id IS NULL
+ UNION ALL
+ SELECT child.unit_id,child.parent_unit_id,child.unit_name,tree.depth+1,tree.path||child.unit_id
+ FROM core.review_units child JOIN tree ON child.parent_unit_id=tree.unit_id
+ WHERE tree.depth < 10
 )
-SELECT unit_id, unit_name, Profundidad, Padre FROM
-linaje ORDER BY Profundidad, unit_id;
+SELECT unit_id,parent_unit_id,unit_name,depth,path FROM tree ORDER BY path;
