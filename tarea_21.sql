@@ -1,21 +1,12 @@
-BEGIN;
-REFRESH MATERIALIZED VIEW CONCURRENTLY
-analytics.mv_monthly_account_volume;
-COMMIT;
-
-SELECT date_trunc('month', tx_timestamp)::date AS mes,
-COUNT(transaction_id) AS total_eventos,
-SUM(amount) AS volumen_total
-FROM core.transactions
-GROUP BY date_trunc('month', tx_timestamp)::date
-ORDER BY mes;
-
-SELECT tx_month AS mes,
-SUM(tx_count) AS total_eventos,
-SUM(gross_volume) AS volumen_total
+SELECT indexname FROM pg_indexes
+WHERE schemaname='analytics' AND tablename='mv_monthly_account_volume'
+  AND indexname='uq_mv_monthly_account_volume';
+REFRESH MATERIALIZED VIEW CONCURRENTLY analytics.mv_monthly_account_volume;
+SELECT month,COUNT(*) AS account_month_groups,
+       SUM(tx_count) AS transaction_count,SUM(gross_volume) AS gross_volume
 FROM analytics.mv_monthly_account_volume
-GROUP BY tx_month
-ORDER BY mes;
-
-SELECT COUNT(*) AS total_cuentas
-FROM analytics.vw_customer_activity;
+GROUP BY month ORDER BY month;
+SELECT date_trunc('month',tx_timestamp)::date AS month,
+       COUNT(*) AS transaction_count,SUM(amount) AS gross_volume
+FROM core.transactions GROUP BY 1 ORDER BY 1;
+SELECT COUNT(*) AS account_count FROM analytics.vw_customer_activity;
